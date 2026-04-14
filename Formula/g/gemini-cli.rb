@@ -16,6 +16,11 @@ class GeminiCli < Formula
 
   depends_on "node"
 
+  on_linux do
+    depends_on "pkgconf" => :build
+    depends_on "glib"
+    depends_on "libsecret"
+  end
   def install
     system "npm", "install", *std_npm_args
     bin.install_symlink libexec.glob("bin/*")
@@ -26,6 +31,11 @@ class GeminiCli < Formula
     node_modules = libexec/"lib/node_modules/@google/gemini-cli/node_modules"
     node_modules.glob("{bare-fs,bare-os,bare-url,tree-sitter-bash,node-pty}/prebuilds/*").each do |dir|
       rm_r(dir) if dir.basename.to_s != "#{os}-#{arch}"
+    end
+
+    # Selectivly run `npm run build` for keytar to generate `keytar.node
+    cd node_modules/"keytar" do
+      system "npm", "run", "build"
     end
   end
 
