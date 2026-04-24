@@ -8,6 +8,7 @@ class Libff < Formula
   license "MIT"
   revision 1
 
+  revision 1
   bottle do
     sha256 cellar: :any,                 arm64_tahoe:   "6d548d433ca79ddd1e4c06bd46cd8ef42f62fda7de2ccbcc801be541ee8737d1"
     sha256 cellar: :any,                 arm64_sequoia: "98d30e843fc0146a9f665ce977f9ef8fdcd1f54900f3fbeea53a1237e95ec89b"
@@ -46,6 +47,12 @@ class Libff < Formula
     system "cmake", "-S", ".", "-B", "build", *args, *std_cmake_args
     system "cmake", "--build", "build"
     system "cmake", "--install", "build"
+
+    # Upstream does not install headers; .hpp files include matching .tcc templates.
+    src = buildpath/"libff"
+    Dir["#{src}/**/*.{hpp,tcc}"].each do |f|
+      (include/"libff"/Pathname(f).relative_path_from(src).dirname).install f
+    end
   end
 
   test do
