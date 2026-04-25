@@ -1,10 +1,10 @@
 class OpenjdkAT8 < Formula
   desc "Development kit for the Java programming language"
   homepage "https://openjdk.org/"
-  url "https://github.com/openjdk/jdk8u/archive/refs/tags/jdk8u482-ga.tar.gz"
-  version "1.8.0-482"
-  BUILD_NUMBER = "b08".freeze # Please update when a new GA release is available: https://wiki.openjdk.org/spaces/jdk8u/overview.
-  sha256 "5f39085895a59d77dbe256427289558ae100013a547bcc7417492eea8b22b224"
+  url "https://github.com/openjdk/jdk8u/archive/refs/tags/jdk8u492-ga.tar.gz"
+  version "1.8.0-492"
+  BUILD_NUMBER = "b09".freeze # Please update when a new GA release is available: https://wiki.openjdk.org/spaces/jdk8u/overview.
+  sha256 "3744ed83399b4646c6b64cb7ec3539ed43917edae56378e9853a62ede670a9b7"
   license "GPL-2.0-only"
 
   livecheck do
@@ -142,27 +142,29 @@ class OpenjdkAT8 < Formula
         --with-zlib=system
       ]
 
-      extra_cflags = []
-      extra_cxxflags = []
-
       # On macOS Sonoma or newer, we provide the missing JNF headers from an external resource.
       if MacOS.version >= :sonoma
+        jnf_headers = buildpath/"jnf-headers"
+
         resource("JavaNativeFoundation").stage do
-          jnf_headers = buildpath/"jnf-headers"
           jnf_headers.install Pathname.pwd/"apple/JavaNativeFoundation/JavaNativeFoundation"
-          # Work around for missing 'JavaNativeFoundation/JavaNativeFoundation.h' in MacosxDebuggerLocal.m.
-          (buildpath/"hotspot/agent/src/os/bsd").install_symlink jnf_headers
-          # Add JNF headers to extra flags.
-          extra_cflags << "-I#{jnf_headers}"
-          extra_cxxflags << "-I#{jnf_headers}"
+        end
+
+        inreplace "hotspot/make/bsd/makefiles/saproc.make" do |s|
+          # Inject JNF headers include path into actual compile command.
+          s.gsub!(
+            "-I$(SASRCDIR)                                        \\",
+            "-I$(SASRCDIR)                                        \\\n\t           -I#{jnf_headers} \\",
+          )
+          # Remove missing JNF framework.
+          s.gsub!("-framework JavaNativeFoundation", "")
         end
       end
 
-      # Work around Xcode 16 bug: https://bugs.openjdk.org/browse/JDK-8340341.
-      extra_cflags << "-mllvm -enable-constraint-elimination=0" if DevelopmentTools.clang_build_version == 1600
-
-      args << "--with-extra-cflags=#{extra_cflags.join(" ")}" unless extra_cflags.empty?
-      args << "--with-extra-cxxflags=#{extra_cxxflags.join(" ")}" unless extra_cxxflags.empty?
+      # Work around for Xcode 16 / Clang 16 regression: https://bugs.openjdk.org/browse/JDK-8340341.
+      if DevelopmentTools.clang_build_version == 1600
+        args << "--with-extra-cflags=-mllvm -enable-constraint-elimination=0"
+      end
     else
       args += %W[
         --with-toolchain-type=gcc
@@ -226,23 +228,6 @@ class OpenjdkAT8 < Formula
 end
 
 __END__
---- jdk/src/share/bin/splashscreen_stubs.c
-+++ jdk/src/share/bin/splashscreen_stubs.c
-@@ -61,11 +61,11 @@
- #define INVOKEV(name) _INVOKE(name, ,;)
-
- int     DoSplashLoadMemory(void* pdata, int size) {
--    INVOKE(SplashLoadMemory, NULL)(pdata, size);
-+    INVOKE(SplashLoadMemory, 0)(pdata, size);
- }
-
- int     DoSplashLoadFile(const char* filename) {
--    INVOKE(SplashLoadFile, NULL)(filename);
-+    INVOKE(SplashLoadFile, 0)(filename);
- }
-
- void    DoSplashInit(void) {
-
 --- jdk/src/share/native/com/sun/java/util/jar/pack/jni.cpp
 +++ jdk/src/share/native/com/sun/java/util/jar/pack/jni.cpp
 @@ -292,7 +292,7 @@
